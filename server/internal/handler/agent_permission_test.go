@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -607,7 +608,12 @@ func TestAgentInvocationTarget_DoesNotGrantPermissionMutationOrPrivateData(t *te
 	if err := json.NewDecoder(w.Body).Decode(&detail); err != nil {
 		t.Fatal(err)
 	}
-	if detail.McpConfig != nil || !detail.McpConfigRedacted {
+	// mcp_config is intentionally always present on the wire. A redacted JSON
+	// null decodes into the literal RawMessage bytes "null", not Go nil.
+	if len(detail.McpConfig) > 0 && !bytes.Equal(bytes.TrimSpace(detail.McpConfig), []byte("null")) {
+		t.Fatalf("agent metadata leaked MCP config: config=%s", detail.McpConfig)
+	}
+	if !detail.McpConfigRedacted {
 		t.Fatalf("agent metadata leaked MCP config: config=%s redacted=%v", detail.McpConfig, detail.McpConfigRedacted)
 	}
 
